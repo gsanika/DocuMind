@@ -1,0 +1,9 @@
+streamlit
+torch
+transformers
+peft
+sentence-transformers
+faiss-cpu
+pypdf
+huggingface-hub
+sentencepiece
