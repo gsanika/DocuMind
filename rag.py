@@ -1,5 +1,6 @@
 """Retrieval and prompt building for DocuMind (no Streamlit, so it can be tested)."""
 import io
+import re
 
 import faiss
 import numpy as np
@@ -48,6 +49,24 @@ def is_summary(question):
     return "summar" in q or "overview" in q
 
 
+def wants_per_document(question, chunks):
+    """True when several files are loaded and each one needs its own answer."""
+    if len({c["doc"] for c in chunks}) < 2:
+        return False
+    each = r"\b(each|every)\s+(document|doc|file|pdf)\b|\ball\s+(the\s+)?(documents|docs|files|pdfs)\b"
+    return is_summary(question) or re.search(each, question.lower()) is not None
+
+
+def opening_chunks(chunks, k=2):
+    """Return {doc: its first k chunks}, in upload order."""
+    docs = {}
+    for chunk in chunks:
+        first = docs.setdefault(chunk["doc"], [])
+        if len(first) < k:
+            first.append(chunk)
+    return docs
+
+
 def retrieve(question, index, chunks, embedder, k=4):
     if is_summary(question):
         # Opening chunks, taking one document at a time so every file is represented.
@@ -66,7 +85,8 @@ def retrieve(question, index, chunks, embedder, k=4):
 def _prompt(question, passages):
     context = "\n".join(passages)
     if is_summary(question):
-        return ("Summarize the text below in 2 to 3 clear sentences.\n\n"
+        length = "one sentence" if "one sentence" in question else "2 to 3 clear sentences"
+        return (f"Summarize the text below in {length}.\n\n"
                 f"{context}\n\nSummary:")
     return ("Answer the question clearly using only the context below. "
             "If the answer is not present, say: I don't know based on the uploaded document.\n\n"
