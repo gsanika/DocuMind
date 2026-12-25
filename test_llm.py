@@ -28,5 +28,14 @@ def test_generate(monkeypatch):
 @pytest.mark.parametrize("response", [Response({}, 429), Response({"candidates": []})])
 def test_failures_raise_llm_error(monkeypatch, response):
     monkeypatch.setattr(requests, "post", lambda *a, **k: response)
+    monkeypatch.setattr(llm, "RETRY_SECONDS", 0)
     with pytest.raises(llm.LLMError):
         llm.generate("what?", CHUNKS, "key")
+
+
+def test_retries_once_when_rate_limited(monkeypatch):
+    ok = Response({"candidates": [{"content": {"parts": [{"text": "Done"}]}}]})
+    replies = [Response({}, 429), ok]
+    monkeypatch.setattr(requests, "post", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(llm, "RETRY_SECONDS", 0)
+    assert llm.generate("what?", CHUNKS, "key") == "Done"
