@@ -48,90 +48,115 @@ def generate_answer(question, retrieved, tokenizer, model):
 
 
 def show_evidence(msg):
-    st.caption(f"Sources: {msg['sources']}")
-    with st.expander("View passages used"):
+    with st.expander(f"📎 {msg['sources']}"):
         for c in msg["passages"]:
             st.markdown(f"**{c['doc']}, p. {c['page']}**")
             st.text(c["text"])
 
 
-st.set_page_config(
-    page_title="DocuMind",
-    page_icon="📚",
-    layout="wide"
-)
-
-st.title("📚 DocuMind")
-st.caption("Your intelligent document assistant")
-
-tokenizer, model, embedder = load_models()
-
-uploaded_files = st.file_uploader(
-    "Upload PDF documents", type=["pdf"], accept_multiple_files=True
-)
-
-if uploaded_files:
-    # Key on contents, so an edited file with the same name is re-indexed.
+def index_files(files, embedder):
+    """Build the search index again only when the uploaded contents change."""
     key = tuple(sorted(
-        (f.name, hashlib.sha256(f.getvalue()).hexdigest()) for f in uploaded_files
+        (f.name, hashlib.sha256(f.getvalue()).hexdigest()) for f in files
     ))
+    if st.session_state.get("key") == key:
+        return
 
-    if st.session_state.get("key") != key:
-        chunks, page_count = [], 0
-        for f in uploaded_files:
-            count, doc_chunks = process_pdf(f.name, f.getvalue())
-            if not doc_chunks:
-                st.warning(f"No extractable text in {f.name}.")
-            page_count += count
-            chunks += doc_chunks
-        if not chunks:
-            st.error("No extractable text found.")
-            st.stop()
-        st.session_state.update(
-            key=key,
-            chunks=chunks,
-            page_count=page_count,
-            index=rag.build_index(chunks, embedder),
-            messages=[],
-        )
-
-    chunks = st.session_state["chunks"]
-    st.success(
-        f"{len(uploaded_files)} file(s), {st.session_state['page_count']} pages, "
-        f"{len(chunks)} chunks"
+    chunks, docs = [], []
+    for f in files:
+        count, doc_chunks = process_pdf(f.name, f.getvalue())
+        docs.append((f.name, count, bool(doc_chunks)))
+        chunks += doc_chunks
+    st.session_state.update(
+        key=key,
+        chunks=chunks,
+        docs=docs,
+        index=rag.build_index(chunks, embedder) if chunks else None,
+        messages=[],
     )
 
-    for msg in st.session_state["messages"]:
-        st.chat_message(msg["role"]).write(msg["content"])
+
+def answer_question(question, chunks, tokenizer, model, embedder):
+    if rag.wants_per_document(question, chunks):
+        lines, used = [], []
+        for doc, first in rag.opening_chunks(chunks).items():
+            line, seen = generate_answer("Summarize in one sentence", first, tokenizer, model)
+            lines.append(f"- **{doc}**: {line}")
+            used += seen
+        return "\n".join(lines), used
+
+    retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
+    return generate_answer(question, retrieved, tokenizer, model)
+
+
+st.set_page_config(page_title="DocuMind", page_icon="📚", layout="centered")
+
+st.title("📚 DocuMind")
+st.caption("Ask questions about your PDFs and check every answer against its source pages.")
+
+with st.spinner("Loading models. The first start takes a few minutes."):
+    tokenizer, model, embedder = load_models()
+
+with st.sidebar:
+    st.header("Your documents")
+    files = st.file_uploader("Upload PDF documents", type=["pdf"], accept_multiple_files=True)
+
+if not files:
+    for key in ("key", "chunks", "docs", "index", "messages"):
+        st.session_state.pop(key, None)
+    st.info("Upload one or more PDFs in the sidebar to start.")
+    for column, (title, body) in zip(st.columns(3), [
+        ("📄 Several files", "Search across all your PDFs at once."),
+        ("📌 Page citations", "See the file and page behind each answer."),
+        ("📝 Summaries", "Get an overview of each document."),
+    ]):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            st.caption(body)
+    st.stop()
+
+with st.spinner("Reading your documents..."):
+    index_files(files, embedder)
+chunks = st.session_state["chunks"]
+
+with st.sidebar:
+    for name, pages, has_text in st.session_state["docs"]:
+        note = f"{pages} page{'s' if pages != 1 else ''}" if has_text else "no readable text"
+        st.caption(f"{'✅' if has_text else '⚠️'} {name} ({note})")
+    if st.button("Clear chat", use_container_width=True, disabled=not st.session_state["messages"]):
+        st.session_state["messages"] = []
+        st.rerun()
+
+if not chunks:
+    st.error("No extractable text found. Scanned PDFs aren't supported yet.")
+    st.stop()
+
+question = st.chat_input("Ask something about your documents...")
+
+if not st.session_state["messages"] and not question:
+    st.markdown("**Try one of these**")
+    examples = ["Summarize my documents", "What is the main objective?", "Which tools are mentioned?"]
+    for column, example in zip(st.columns(3), examples):
+        if column.button(example, use_container_width=True):
+            question = example
+
+for msg in st.session_state["messages"]:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
         if msg.get("sources"):
             show_evidence(msg)
 
-    question = st.chat_input("Ask something about your documents...")
+if question:
+    st.session_state["messages"].append({"role": "user", "content": question})
+    with st.chat_message("user"):
+        st.markdown(question)
 
-    if question:
-        st.session_state["messages"].append({"role": "user", "content": question})
-        st.chat_message("user").write(question)
-
+    with st.chat_message("assistant"):
         with st.spinner("Generating answer..."):
-            if rag.wants_per_document(question, chunks):
-                lines, used = [], []
-                for doc, first in rag.opening_chunks(chunks).items():
-                    line, seen = generate_answer(
-                        "Summarize in one sentence", first, tokenizer, model
-                    )
-                    lines.append(f"- **{doc}**: {line}")
-                    used += seen
-                answer = "\n".join(lines)
-            else:
-                retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
-                answer, used = generate_answer(question, retrieved, tokenizer, model)
-
-        msg = {
-            "role": "assistant",
-            "content": answer,
-            "sources": rag.cite(used),
-            "passages": used,
-        }
-        st.session_state["messages"].append(msg)
-        st.chat_message("assistant").write(answer)
+            answer, used = answer_question(question, chunks, tokenizer, model, embedder)
+        msg = {"role": "assistant", "content": answer,
+               "sources": rag.cite(used), "passages": used}
+        st.markdown(answer)
         show_evidence(msg)
+    st.session_state["messages"].append(msg)
+    st.rerun()
