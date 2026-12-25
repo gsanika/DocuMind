@@ -6,4 +6,5 @@ sentence-transformers
 faiss-cpu
 pypdf
 huggingface-hub
-sentencepiecerequests
+sentencepiece
+requests
