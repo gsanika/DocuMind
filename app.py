@@ -1,13 +1,12 @@
-import io
+import hashlib
 import streamlit as st
 import torch
-import faiss
-import numpy as np
 
-from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 from peft import PeftModel
+
+import rag
 
 
 BASE_MODEL = "google/flan-t5-base"
@@ -26,94 +25,34 @@ def load_models():
 
 
 @st.cache_data(show_spinner=False)
-def process_pdf(file_bytes):
-    reader = PdfReader(io.BytesIO(file_bytes))
-    pages = []
-
-    for i, page in enumerate(reader.pages):
-        text = page.extract_text()
-        if text:
-            # Clean extra newlines/spaces common in PDF slides
-            cleaned = " ".join(text.split())
-            pages.append({"page": i + 1, "text": cleaned})
-
-    chunks = []
-    for page in pages:
-        words = page["text"].split()
-        # 110-word chunks with 20-word overlap (step=90) keeps slide headings with their bullets
-        for start in range(0, len(words), 90):
-            text = " ".join(words[start:start + 110])
-            if text.strip():
-                chunks.append({"text": f"[Page {page['page']}] {text}", "page": page["page"]})
-
-    return pages, chunks
-
-
-def build_index(chunks, embedder):
-    texts = [chunk["text"] for chunk in chunks]
-    embeddings = embedder.encode(texts, normalize_embeddings=True)
-    index = faiss.IndexFlatIP(embeddings.shape[1])
-    index.add(np.asarray(embeddings, dtype="float32"))
-    return index
-
-
-def expand_query(question):
-    q = question.lower()
-    if any(w in q for w in ["aim", "moto", "motto", "objective", "goal", "purpose", "about", "what is this"]):
-        return f"{question} objective aim problem statement overview purpose solution"
-    if any(w in q for w in ["tech", "stack", "tools", "model", "architecture", "built"]):
-        return f"{question} technology stack architecture tools framework implementation"
-    return question
-
-
-def retrieve(question, index, chunks, embedder):
-    # For summaries, return the opening chunks (title, problem statement, overview)
-    if "summar" in question.lower() or "overview" in question.lower():
-        return chunks[:min(4, len(chunks))]
-
-    search_query = expand_query(question)
-    query_vec = embedder.encode([search_query], normalize_embeddings=True)
-    scores, ids = index.search(query_vec.astype("float32"), min(4, index.ntotal))
-    return [chunks[i] for i in ids[0] if i != -1]
+def process_pdf(name, file_bytes):
+    pages = rag.read_pdf(file_bytes)
+    return len(pages), rag.chunk_pages(name, pages)
 
 
 def generate_answer(question, retrieved, tokenizer, model):
-    context = "\n".join(item["text"] for item in retrieved)
-
-    if "summar" in question.lower() or "overview" in question.lower():
-        prompt = (
-            "Summarize what this project is about in 2 to 3 clear sentences using the text below:\n\n"
-            f"{context}\n\n"
-            "Summary:"
-        )
-    else:
-        prompt = (
-            "Answer the question clearly using only the context below. "
-            "If the answer is not present, say: I don't know based on the uploaded document.\n\n"
-            f"Question: {question}\n\n"
-            f"Context:\n{context}\n\n"
-            "Answer:"
-        )
-
+    prompt, used = rag.build_prompt(question, retrieved, tokenizer)
     device = next(model.parameters()).device
-    inputs = tokenizer(
-        prompt,
-        return_tensors="pt",
-        max_length=512,
-        truncation=True
-    ).to(device)
+    inputs = tokenizer(prompt, return_tensors="pt").to(device)
 
     with torch.no_grad():
         output = model.generate(
             **inputs,
-            min_new_tokens=12,
             max_new_tokens=200,
             num_beams=4,
             no_repeat_ngram_size=3,
             early_stopping=True
         )
 
-    return tokenizer.decode(output[0], skip_special_tokens=True)
+    return tokenizer.decode(output[0], skip_special_tokens=True), used
+
+
+def show_evidence(msg):
+    st.caption(f"Sources: {msg['sources']}")
+    with st.expander("View passages used"):
+        for c in msg["passages"]:
+            st.markdown(f"**{c['doc']}, p. {c['page']}**")
+            st.text(c["text"])
 
 
 st.set_page_config(
@@ -127,52 +66,62 @@ st.caption("Your intelligent document assistant")
 
 tokenizer, model, embedder = load_models()
 
-uploaded_file = st.file_uploader("Upload a PDF document", type=["pdf"])
+uploaded_files = st.file_uploader(
+    "Upload PDF documents", type=["pdf"], accept_multiple_files=True
+)
 
-if uploaded_file:
-    file_bytes = uploaded_file.getvalue()
-    pages, chunks = process_pdf(file_bytes)
+if uploaded_files:
+    # Key on contents, so an edited file with the same name is re-indexed.
+    key = tuple(sorted(
+        (f.name, hashlib.sha256(f.getvalue()).hexdigest()) for f in uploaded_files
+    ))
 
-    if not chunks:
-        st.error("No extractable text found.")
-        st.stop()
+    if st.session_state.get("key") != key:
+        chunks, page_count = [], 0
+        for f in uploaded_files:
+            count, doc_chunks = process_pdf(f.name, f.getvalue())
+            if not doc_chunks:
+                st.warning(f"No extractable text in {f.name}.")
+            page_count += count
+            chunks += doc_chunks
+        if not chunks:
+            st.error("No extractable text found.")
+            st.stop()
+        st.session_state.update(
+            key=key,
+            chunks=chunks,
+            page_count=page_count,
+            index=rag.build_index(chunks, embedder),
+            messages=[],
+        )
 
-    if st.session_state.get("last_file") != uploaded_file.name:
-        st.session_state["index"] = build_index(chunks, embedder)
-        st.session_state["last_file"] = uploaded_file.name
-        st.session_state["messages"] = []
+    chunks = st.session_state["chunks"]
+    st.success(
+        f"{len(uploaded_files)} file(s), {st.session_state['page_count']} pages, "
+        f"{len(chunks)} chunks"
+    )
 
-    st.success(f"Document processed: {len(pages)} pages, {len(chunks)} chunks")
-
-    for msg in st.session_state.get("messages", []):
+    for msg in st.session_state["messages"]:
         st.chat_message(msg["role"]).write(msg["content"])
         if msg.get("sources"):
-            st.caption(msg["sources"])
-        if msg.get("context"):
-            with st.expander("View retrieved context"):
-                st.write(msg["context"])
+            show_evidence(msg)
 
-    question = st.chat_input("Ask something about your document...")
+    question = st.chat_input("Ask something about your documents...")
 
     if question:
         st.session_state["messages"].append({"role": "user", "content": question})
         st.chat_message("user").write(question)
 
         with st.spinner("Generating answer..."):
-            retrieved = retrieve(question, st.session_state["index"], chunks, embedder)
-            answer = generate_answer(question, retrieved, tokenizer, model)
-            source_text = "Source pages: " + ", ".join(
-                sorted({str(x["page"]) for x in retrieved}, key=int)
-            )
-            context_preview = "\n\n".join(x["text"] for x in retrieved)
+            retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
+            answer, used = generate_answer(question, retrieved, tokenizer, model)
 
-        st.session_state["messages"].append({
+        msg = {
             "role": "assistant",
             "content": answer,
-            "sources": source_text,
-            "context": context_preview
-        })
+            "sources": rag.cite(used),
+            "passages": used,
+        }
+        st.session_state["messages"].append(msg)
         st.chat_message("assistant").write(answer)
-        st.caption(source_text)
-        with st.expander("View retrieved context"):
-            st.write(context_preview)
+        show_evidence(msg)
