@@ -57,3 +57,11 @@ def test_score():
     index = rag.build_index(CHUNKS, Embedder())
     cases = [{"question": "banana", "doc": "a.pdf", "page": 2}]
     assert evaluate.score(cases, index, CHUNKS, Embedder()) == (1.0, 1.0)
+
+
+def test_per_document_questions():
+    assert rag.wants_per_document("what is inside each document", CHUNKS)
+    assert rag.wants_per_document("summarize", CHUNKS)
+    assert not rag.wants_per_document("what is a cherry?", CHUNKS)
+    assert not rag.wants_per_document("summarize", CHUNKS[:1])
+    assert list(rag.opening_chunks(CHUNKS)) == ["a.pdf", "b.pdf"]
