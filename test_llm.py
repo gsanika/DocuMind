@@ -33,9 +33,22 @@ def test_failures_raise_llm_error(monkeypatch, response):
         llm.generate("what?", CHUNKS, "key")
 
 
-def test_retries_once_when_rate_limited(monkeypatch):
+def test_uses_backup_model_when_busy(monkeypatch):
     ok = Response({"candidates": [{"content": {"parts": [{"text": "Done"}]}}]})
-    replies = [Response({}, 429), ok]
-    monkeypatch.setattr(requests, "post", lambda *a, **k: replies.pop(0))
-    monkeypatch.setattr(llm, "RETRY_SECONDS", 0)
+    replies, urls = [Response({}, 503), ok], []
+
+    def post(url, **kwargs):
+        urls.append(url)
+        return replies.pop(0)
+
+    monkeypatch.setattr(requests, "post", post)
     assert llm.generate("what?", CHUNKS, "key") == "Done"
+    assert llm.BACKUP_MODEL in urls[1]
+
+
+def test_bad_key_is_not_retried(monkeypatch):
+    calls = []
+    monkeypatch.setattr(requests, "post", lambda *a, **k: calls.append(1) or Response({}, 403))
+    with pytest.raises(llm.LLMError):
+        llm.generate("what?", CHUNKS, "key")
+    assert len(calls) == 1
