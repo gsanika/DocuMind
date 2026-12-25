@@ -23,3 +23,5 @@ jobs:
         run: ruff check --select E9,F --exclude "*.ipynb" .
       - name: Test
         run: pytest -q
+      - name: Check that the app's requirements resolve
+        run: pip install uv && uv pip compile requirements.txt > /dev/null
