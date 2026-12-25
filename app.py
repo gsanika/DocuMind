@@ -113,8 +113,18 @@ if uploaded_files:
         st.chat_message("user").write(question)
 
         with st.spinner("Generating answer..."):
-            retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
-            answer, used = generate_answer(question, retrieved, tokenizer, model)
+            if rag.wants_per_document(question, chunks):
+                lines, used = [], []
+                for doc, first in rag.opening_chunks(chunks).items():
+                    line, seen = generate_answer(
+                        "Summarize in one sentence", first, tokenizer, model
+                    )
+                    lines.append(f"- **{doc}**: {line}")
+                    used += seen
+                answer = "\n".join(lines)
+            else:
+                retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
+                answer, used = generate_answer(question, retrieved, tokenizer, model)
 
         msg = {
             "role": "assistant",
