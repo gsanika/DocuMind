@@ -1,8 +1,12 @@
 """Answer generation with the Gemini API. The API key is passed in, never stored here."""
+import time
+
 import requests
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-flash-latest"
+RETRY_STATUSES = {429, 500, 503}
+RETRY_SECONDS = 15
 
 
 class LLMError(Exception):
@@ -21,13 +25,19 @@ def build_prompt(question, chunks):
 
 
 def generate(question, chunks, api_key, model=DEFAULT_MODEL):
-    try:
-        response = requests.post(
+    def post():
+        return requests.post(
             URL.format(model=model),
             headers={"x-goog-api-key": api_key},
             json={"contents": [{"parts": [{"text": build_prompt(question, chunks)}]}]},
             timeout=60,
         )
+
+    try:
+        response = post()
+        if response.status_code in RETRY_STATUSES:
+            time.sleep(RETRY_SECONDS)
+            response = post()
         response.raise_for_status()
         parts = response.json()["candidates"][0]["content"]["parts"]
         text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
