@@ -3,3 +3,4 @@ numpy
 pypdf
 pytest
 ruff
+requests

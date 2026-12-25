@@ -6,6 +6,7 @@ from sentence_transformers import SentenceTransformer
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 from peft import PeftModel
 
+import llm
 import rag
 
 
@@ -47,6 +48,24 @@ def generate_answer(question, retrieved, tokenizer, model):
     return tokenizer.decode(output[0], skip_special_tokens=True), used
 
 
+def secret(name, default=None):
+    try:
+        return st.secrets.get(name, default)
+    except FileNotFoundError:
+        return default
+
+
+def reply(question, retrieved, tokenizer, model, api_key):
+    """Return (answer, passages the answering model saw)."""
+    if api_key:
+        try:
+            name = secret("GEMINI_MODEL", llm.DEFAULT_MODEL)
+            return llm.generate(question, retrieved, api_key, name), retrieved
+        except llm.LLMError as error:
+            st.toast(f"{error}. Used the local model instead.")
+    return generate_answer(question, retrieved, tokenizer, model)
+
+
 def show_evidence(msg):
     with st.expander(f"📎 {msg['sources']}"):
         for c in msg["passages"]:
@@ -76,17 +95,20 @@ def index_files(files, embedder):
     )
 
 
-def answer_question(question, chunks, tokenizer, model, embedder):
+def answer_question(question, chunks, tokenizer, model, embedder, api_key):
     if rag.wants_per_document(question, chunks):
         lines, used = [], []
-        for doc, first in rag.opening_chunks(chunks).items():
-            line, seen = generate_answer("Summarize in one sentence", first, tokenizer, model)
+        for doc, first in rag.opening_chunks(chunks, 6 if api_key else 2).items():
+            line, seen = reply("Summarize in one sentence", first, tokenizer, model, api_key)
             lines.append(f"- **{doc}**: {line}")
             used += seen
         return "\n".join(lines), used
 
-    retrieved = rag.retrieve(question, st.session_state["index"], chunks, embedder)
-    return generate_answer(question, retrieved, tokenizer, model)
+    # The hosted model can read more passages than the local one.
+    retrieved = rag.retrieve(
+        question, st.session_state["index"], chunks, embedder, 8 if api_key else 4
+    )
+    return reply(question, retrieved, tokenizer, model, api_key)
 
 
 st.set_page_config(page_title="DocuMind", page_icon="📚", layout="centered")
@@ -100,6 +122,16 @@ with st.spinner("Loading models. The first start takes a few minutes."):
 with st.sidebar:
     st.header("Your documents")
     files = st.file_uploader("Upload PDF documents", type=["pdf"], accept_multiple_files=True)
+    api_key = secret("GEMINI_API_KEY")
+    if api_key:
+        choice = st.radio("Answer model", ["Gemini", "DocuMind LoRA (local)"])
+        if choice == "Gemini":
+            st.caption(
+                "Passages from your files are sent to Google. On the free tier Google may "
+                "use and review them, so don't upload private documents."
+            )
+        else:
+            api_key = None
 
 if not files:
     for key in ("key", "chunks", "docs", "index", "messages"):
@@ -153,7 +185,7 @@ if question:
 
     with st.chat_message("assistant"):
         with st.spinner("Generating answer..."):
-            answer, used = answer_question(question, chunks, tokenizer, model, embedder)
+            answer, used = answer_question(question, chunks, tokenizer, model, embedder, api_key)
         msg = {"role": "assistant", "content": answer,
                "sources": rag.cite(used), "passages": used}
         st.markdown(answer)
