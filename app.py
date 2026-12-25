@@ -62,7 +62,9 @@ def reply(question, retrieved, tokenizer, model, api_key):
             name = secret("GEMINI_MODEL", llm.DEFAULT_MODEL)
             return llm.generate(question, retrieved, api_key, name), retrieved
         except llm.LLMError as error:
-            st.toast(f"{error}. Used the local model instead.")
+            # Kept in the answer, so it's still visible after the page reruns.
+            answer, used = generate_answer(question, retrieved, tokenizer, model)
+            return f"{answer} *(local model: {error})*", used
     return generate_answer(question, retrieved, tokenizer, model)
 
 
