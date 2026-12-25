@@ -5,7 +5,7 @@ import requests
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-flash-latest"
-RETRY_STATUSES = {429, 500, 503}
+BACKUP_MODEL = "gemini-3.5-flash-lite"
 RETRY_SECONDS = 15
 
 
@@ -24,28 +24,35 @@ def build_prompt(question, chunks):
     )
 
 
-def generate(question, chunks, api_key, model=DEFAULT_MODEL):
-    def post():
-        return requests.post(
-            URL.format(model=model),
-            headers={"x-goog-api-key": api_key},
-            json={"contents": [{"parts": [{"text": build_prompt(question, chunks)}]}]},
-            timeout=60,
-        )
-
-    try:
-        response = post()
-        if response.status_code in RETRY_STATUSES:
-            time.sleep(RETRY_SECONDS)
-            response = post()
-        response.raise_for_status()
-        parts = response.json()["candidates"][0]["content"]["parts"]
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-    except requests.HTTPError as error:
-        raise LLMError(f"Gemini returned HTTP {error.response.status_code}") from error
-    except (requests.RequestException, KeyError, IndexError, ValueError) as error:
-        raise LLMError("No usable reply from Gemini") from error
+def _ask(prompt, api_key, model):
+    response = requests.post(
+        URL.format(model=model),
+        headers={"x-goog-api-key": api_key},
+        json={"contents": [{"parts": [{"text": prompt}]}]},
+        timeout=60,
+    )
+    response.raise_for_status()
+    parts = response.json()["candidates"][0]["content"]["parts"]
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     if not text:
-        raise LLMError("No usable reply from Gemini")
-    # A document could try to make the answer load a remote image.
-    return text.replace("![", "[")
+        raise ValueError("empty reply")
+    return text
+
+
+def generate(question, chunks, api_key, model=DEFAULT_MODEL):
+    """Try the main model, then the backup, then the main model again after a pause."""
+    prompt = build_prompt(question, chunks)
+    for attempt, name in enumerate((model, BACKUP_MODEL, model)):
+        if attempt == 2:
+            time.sleep(RETRY_SECONDS)
+        try:
+            # A document could try to make the answer load a remote image.
+            return _ask(prompt, api_key, name).replace("![", "[")
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            failure = LLMError(f"Gemini returned HTTP {status}")
+            if status in (400, 401, 403):  # a bad request or key won't fix itself
+                break
+        except (requests.RequestException, KeyError, IndexError, ValueError):
+            failure = LLMError("No usable reply from Gemini")
+    raise failure
