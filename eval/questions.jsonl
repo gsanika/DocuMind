@@ -1,0 +1,31 @@
+{"question": "How much power is one Helio 300 panel rated at?", "answer": "300 watts", "doc": "solar-guide.pdf", "page": 1}
+{"question": "What does a single rooftop panel weigh?", "answer": "18 kilograms", "doc": "solar-guide.pdf", "page": 1}
+{"question": "At what tilt angle should the panels be fitted?", "answer": "19 degrees", "doc": "solar-guide.pdf", "page": 2}
+{"question": "How many technicians does installation need?", "answer": "two", "doc": "solar-guide.pdf", "page": 2}
+{"question": "Which inverter comes with the solar system?", "answer": "SunCore X2", "doc": "solar-guide.pdf", "page": 3}
+{"question": "How often should the panels be washed?", "answer": "every three months", "doc": "solar-guide.pdf", "page": 4}
+{"question": "How long is the product warranty on the solar panels?", "answer": "10 year", "doc": "solar-guide.pdf", "page": 5}
+{"question": "When does the library close on Saturdays?", "answer": "4 pm", "doc": "library-rules.pdf", "page": 1}
+{"question": "How many books can an undergraduate borrow?", "answer": "four", "doc": "library-rules.pdf", "page": 2}
+{"question": "What is the loan period for postgraduate students?", "answer": "30 days", "doc": "library-rules.pdf", "page": 2}
+{"question": "What is the daily fine for an overdue book?", "answer": "5 rupees", "doc": "library-rules.pdf", "page": 3}
+{"question": "At what amount of unpaid fees is borrowing stopped?", "answer": "200 rupees", "doc": "library-rules.pdf", "page": 3}
+{"question": "What is the longest a study room can be reserved in a day?", "answer": "two hours", "doc": "library-rules.pdf", "page": 4}
+{"question": "Can I drink water in the reading hall?", "answer": "closed bottles", "doc": "library-rules.pdf", "page": 5}
+{"question": "Who is the guide for the crop disease drone project?", "answer": "Professor Meera Kulkarni", "doc": "drone-project.pdf", "page": 1}
+{"question": "Which crop does SkyScan monitor?", "answer": "grape", "doc": "drone-project.pdf", "page": 1}
+{"question": "How long can the drone fly on one battery?", "answer": "22 minutes", "doc": "drone-project.pdf", "page": 2}
+{"question": "What computer processes images on the drone?", "answer": "Raspberry Pi 5", "doc": "drone-project.pdf", "page": 2}
+{"question": "Which neural network classifies the leaf images?", "answer": "MobileNetV3", "doc": "drone-project.pdf", "page": 3}
+{"question": "How accurate was the classifier on new images?", "answer": "91 percent", "doc": "drone-project.pdf", "page": 3}
+{"question": "Which weather condition hurts detection the most?", "answer": "cloudy", "doc": "drone-project.pdf", "page": 4}
+{"question": "How much does the camera cost?", "answer": "21,000 rupees", "doc": "drone-project.pdf", "page": 5}
+{"question": "Who is funding the drone work?", "answer": "department innovation cell", "doc": "drone-project.pdf", "page": 5}
+{"question": "What time does the cafe open?", "answer": "7 am", "doc": "cafe-handbook.pdf", "page": 1}
+{"question": "How many grams of coffee go into one shot?", "answer": "18 grams", "doc": "cafe-handbook.pdf", "page": 2}
+{"question": "How long should an espresso shot take to pour?", "answer": "28 seconds", "doc": "cafe-handbook.pdf", "page": 2}
+{"question": "At what temperature should milk be kept?", "answer": "below 5 degrees Celsius", "doc": "cafe-handbook.pdf", "page": 3}
+{"question": "When are opened milk cartons thrown away?", "answer": "after two days", "doc": "cafe-handbook.pdf", "page": 3}
+{"question": "How are tips divided among staff?", "answer": "shared equally", "doc": "cafe-handbook.pdf", "page": 4}
+{"question": "Where is the main gas valve?", "answer": "near the back door", "doc": "cafe-handbook.pdf", "page": 5}
+{"question": "Who should be called if staff smell gas?", "answer": "Arjun Deshpande", "doc": "cafe-handbook.pdf", "page": 5}
