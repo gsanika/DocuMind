@@ -40,7 +40,7 @@ The extra steps gave no gain, so the app uses the simplest method. These questio
 ### Answers: local models
 | Model | Set | Exact match | F1 | Contains answer |
 |---|---|---|---|---|
-| FLAN-T5-base | 31 app questions | 67.7% | 86.5 | 87.1% |
+| FLAN-T5-base | 31 app questions | 67.7% | 88.4 | 90.3% |
 | + DocuMind LoRA | 31 app questions | 71.0% | 90.8 | 90.3% |
 | FLAN-T5-base | 200 SQuAD validation | 69.0% | 81.7 | 82.5% |
 | + DocuMind LoRA | 200 SQuAD validation | 71.5% | 84.6 | 81.0% |
