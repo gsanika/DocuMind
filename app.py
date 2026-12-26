@@ -2,7 +2,7 @@ import hashlib
 import streamlit as st
 import torch
 
-from sentence_transformers import CrossEncoder, SentenceTransformer
+from sentence_transformers import SentenceTransformer
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 from peft import PeftModel
 
@@ -23,11 +23,6 @@ def load_models():
 
     embedder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
     return tokenizer, model, embedder
-
-
-@st.cache_resource
-def load_reranker():
-    return CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 
 @st.cache_data(show_spinner=False)
@@ -113,8 +108,7 @@ def answer_question(question, chunks, tokenizer, model, embedder, api_key):
 
     # The hosted model can read more passages than the local one.
     retrieved = rag.retrieve(
-        question, st.session_state["index"], chunks, embedder, 8 if api_key else 4,
-        hybrid=True, reranker=load_reranker(),
+        question, st.session_state["index"], chunks, embedder, 8 if api_key else 4
     )
     return reply(question, retrieved, tokenizer, model, api_key)
 

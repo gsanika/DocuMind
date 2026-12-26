@@ -128,8 +128,8 @@ def main():
 
     if args.answers:
         answers = [case["answer"] for case in cases]
-        retrieved = [rag.retrieve(c["question"], index, chunks, embedder, 4, hybrid=True,
-                                  reranker=reranker) for c in cases]
+        # Same search as the app.
+        retrieved = [rag.retrieve(c["question"], index, chunks, embedder, 4) for c in cases]
         results["answers"] = {}
         for label, lora in (("Base FLAN-T5", False), ("DocuMind LoRA", True)):
             tokenizer, model = load_local(lora)
