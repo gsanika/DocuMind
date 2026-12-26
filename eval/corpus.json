@@ -1,0 +1,30 @@
+{
+ "solar-guide.pdf": [
+  "The Helio 300 is a rooftop solar panel rated at 300 watts. Each panel weighs 18 kilograms and measures 1.6 by 1.0 metres. It is designed for homes with a pitched or flat roof.",
+  "Install the panels facing south at a tilt of 19 degrees. Keep a gap of 10 centimetres between the roof and the frame so that air can cool the cells. Installation requires two trained technicians.",
+  "The inverter supplied with the system is the SunCore X2. It converts direct current into alternating current with a peak efficiency of 97 percent and should be mounted in a shaded, dry place.",
+  "Clean the panels with soft water once every three months. Do not use detergent or metal brushes. Cleaning early in the morning avoids thermal shock to the glass.",
+  "The panels carry a 25 year performance warranty and a 10 year product warranty. Claims must be filed with the invoice number at the nearest service centre."
+ ],
+ "library-rules.pdf": [
+  "The Riverside College Library is open from 8 am to 9 pm on weekdays and from 10 am to 4 pm on Saturdays. It stays closed on Sundays and public holidays.",
+  "Undergraduate students may borrow up to four books for 14 days. Postgraduate students may borrow up to six books for 30 days. Reference books cannot be taken home.",
+  "A late fee of 5 rupees per day is charged for each overdue book. Borrowing is suspended when unpaid fees cross 200 rupees.",
+  "Study rooms can be booked online for a maximum of two hours per day. A booking is cancelled if nobody arrives within 15 minutes.",
+  "Food is not allowed inside the reading hall. Water is permitted only in closed bottles. Phones must be kept on silent mode."
+ ],
+ "drone-project.pdf": [
+  "Project SkyScan uses a small drone to detect crop disease in grape farms. The team of five students began work in June and is guided by Professor Meera Kulkarni.",
+  "The drone carries a multispectral camera and a Raspberry Pi 5 for onboard processing. A single battery gives 22 minutes of flight and covers about three acres.",
+  "Images are classified with a MobileNetV3 model trained on 12,000 labelled leaf photographs. The model reached 91 percent accuracy on unseen images.",
+  "The main risk is poor detection in cloudy weather. The team plans to add a light sensor that adjusts camera exposure before each capture.",
+  "The total budget is 48,000 rupees, of which the camera costs 21,000 rupees. Funding comes from the department innovation cell."
+ ],
+ "cafe-handbook.pdf": [
+  "Bluebird Cafe opens at 7 am every day. The morning shift lead unlocks the doors, switches on the espresso machine and checks the milk delivery.",
+  "The espresso machine needs 25 minutes to warm up. A standard shot uses 18 grams of ground coffee and should pour in 28 seconds.",
+  "Milk must be stored below 5 degrees Celsius. Opened cartons are labelled with the date and discarded after two days.",
+  "Staff receive a 30 minute break in any shift longer than six hours. Tips are pooled and shared equally at the end of each week.",
+  "In case of a gas smell, close the main valve near the back door, open the windows and call the manager, Arjun Deshpande."
+ ]
+}
