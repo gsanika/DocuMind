@@ -1,6 +1,8 @@
 faiss-cpu
 numpy
-pypdf
+pdfplumber
+pytesseract
+requests
 pytest
 ruff
-requests
+reportlab
