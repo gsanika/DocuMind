@@ -4,7 +4,8 @@ transformers
 peft
 sentence-transformers
 faiss-cpu
-pypdf
+pdfplumber
+pytesseract
 huggingface-hub
 sentencepiece
 requests

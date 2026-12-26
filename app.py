@@ -162,7 +162,7 @@ with st.sidebar:
         st.rerun()
 
 if not chunks:
-    st.error("No extractable text found. Scanned PDFs aren't supported yet.")
+    st.error("No readable text found, even with OCR.")
     st.stop()
 
 question = st.chat_input("Ask something about your documents...")
